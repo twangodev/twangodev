@@ -30,13 +30,7 @@ export interface LaneInfo {
 export type LaneSnapshot = Map<number, { slug: string; color: string; ongoing: boolean }>;
 
 export type GraphRow =
-	| MergeRow
-	| BranchOutRow
-	| MetadataRow
-	| CommitRow
-	| ForkRow
-	| SpacerRow
-	| InitialRow;
+	MergeRow | BranchOutRow | MetadataRow | CommitRow | ForkRow | SpacerRow | InitialRow;
 
 export interface MergeRow {
 	type: 'merge';

@@ -2,8 +2,7 @@ import type { ExperienceMetadata } from './experience';
 import type { ProjectMetadata } from './project';
 
 export type TimelineEntry =
-	| { kind: 'experience'; data: ExperienceMetadata }
-	| { kind: 'project'; data: ProjectMetadata };
+	{ kind: 'experience'; data: ExperienceMetadata } | { kind: 'project'; data: ProjectMetadata };
 
 export function entrySlug(e: TimelineEntry): string {
 	return e.data.slug;

@@ -395,5 +395,4 @@
 		rows={yearTotals}
 		caption="Mirrored LibriVox audio segments by Internet Archive publication year"
 	/>
-
 </figure>

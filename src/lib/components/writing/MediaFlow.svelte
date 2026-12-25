@@ -159,8 +159,8 @@
 	<figcaption class="mt-5 text-sm leading-relaxed text-muted">
 		How a byte range gets from the file to the <code>&lt;video&gt;</code> tag.
 		<strong>Local</strong>: a loopback server hands seekable bytes to the in-process browser.
-		<strong>Remote Dev</strong>: the browser's on the client and the file's on the host, so the client's
-		loopback server pulls each range from the host over <code>@Rpc</code>.
+		<strong>Remote Dev</strong>: the browser's on the client and the file's on the host, so the
+		client's loopback server pulls each range from the host over <code>@Rpc</code>.
 	</figcaption>
 </figure>
 
