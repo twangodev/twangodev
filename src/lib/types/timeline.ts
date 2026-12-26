@@ -4,6 +4,11 @@ import type { ProjectMetadata } from './project';
 export type TimelineEntry =
 	{ kind: 'experience'; data: ExperienceMetadata } | { kind: 'project'; data: ProjectMetadata };
 
+export interface TimelineHashes {
+	initial: string;
+	bySlug: Record<string, string[]>;
+}
+
 export function entrySlug(e: TimelineEntry): string {
 	return e.data.slug;
 }

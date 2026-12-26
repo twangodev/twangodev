@@ -1,4 +1,4 @@
-import type { TimelineEntry } from '$lib/types/timeline';
+import type { TimelineEntry, TimelineHashes } from '$lib/types/timeline';
 import {
 	entrySlug,
 	entryDateStart,
@@ -106,10 +106,6 @@ interface PendingFork {
 	color: string;
 }
 
-function randomHash(): string {
-	return Math.random().toString(16).slice(2, 9);
-}
-
 function resolveColor(entry: TimelineEntry, index: number): string {
 	return entryColor(entry) ?? DEFAULT_COLORS[index % DEFAULT_COLORS.length];
 }
@@ -166,7 +162,8 @@ function resolveBaseLane(
 
 export function computeGraphLayout(
 	entries: TimelineEntry[],
-	expandedSlugs: Set<string>
+	expandedSlugs: Set<string>,
+	hashes: TimelineHashes
 ): GraphRow[] {
 	const sorted = sortEntries(entries);
 	const rows: GraphRow[] = [];
@@ -290,7 +287,7 @@ export function computeGraphLayout(
 					entrySlug: slug,
 					commitIndex: ci,
 					commitMessage: commits[ci],
-					commitHash: randomHash(),
+					commitHash: hashes.bySlug[slug][ci],
 					branchLane,
 					activeLanes: snapshotLanes(lanes, colorMap, ongoingSet),
 					color,
@@ -352,7 +349,7 @@ export function computeGraphLayout(
 	rows.push({
 		type: 'initial',
 		activeLanes: snapshotLanes(lanes, colorMap, ongoingSet),
-		hash: randomHash(),
+		hash: hashes.initial,
 		rowIndex: rowIndex++
 	});
 

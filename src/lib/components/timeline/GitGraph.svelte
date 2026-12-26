@@ -1,5 +1,5 @@
 <script lang="ts">
-	import type { TimelineEntry } from '$lib/types/timeline';
+	import type { TimelineEntry, TimelineHashes } from '$lib/types/timeline';
 	import { entrySlug } from '$lib/types/timeline';
 	import { computeGraphLayout, getMaxLane } from '$lib/timeline/layout';
 	import { SvelteSet } from 'svelte/reactivity';
@@ -10,13 +10,14 @@
 
 	interface Props {
 		entries: TimelineEntry[];
+		hashes: TimelineHashes;
 	}
 
-	let { entries }: Props = $props();
+	let { entries, hashes }: Props = $props();
 
 	const expandedSlugs = new SvelteSet<string>();
 
-	const layout = $derived(computeGraphLayout(entries, expandedSlugs));
+	const layout = $derived(computeGraphLayout(entries, expandedSlugs, hashes));
 	const maxLane = $derived(getMaxLane(layout));
 
 	let mounted = $state(false);

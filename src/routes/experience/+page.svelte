@@ -20,5 +20,5 @@
 <div class="flex flex-col gap-6 pb-24">
 	<Heading level={2}>Experience</Heading>
 	<ShellCommand command="git log --graph --all --decorate" />
-	<GitGraph entries={data.entries} />
+	<GitGraph entries={data.entries} hashes={data.hashes} />
 </div>
