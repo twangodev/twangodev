@@ -11,14 +11,13 @@ vi.mock('node:fs', () => ({
 }));
 
 import { execFileSync } from 'node:child_process';
-import { existsSync, renameSync, rmSync, statSync } from 'node:fs';
+import { existsSync, readFileSync, renameSync, rmSync, statSync, writeFileSync } from 'node:fs';
 import { syncFlightLog } from './sync-flight-log';
 
 beforeEach(() => {
 	vi.unstubAllGlobals();
 	vi.resetAllMocks();
 	vi.stubEnv('FLIGHT_RADAR_USERNAME', 'twango');
-	vi.stubEnv('GITHUB_ACTIONS', 'true');
 	vi.mocked(statSync).mockReturnValue({ mtimeMs: 0 } as ReturnType<typeof statSync>);
 });
 
@@ -29,22 +28,21 @@ async function build() {
 	return warn;
 }
 
-it('keeps the saved export and annotates Actions when refresh fails', async () => {
+it('keeps the saved export when refresh fails', async () => {
 	vi.mocked(existsSync).mockReturnValue(true);
 	vi.mocked(execFileSync).mockImplementation(() => {
 		throw new Error('503');
 	});
-	const log = vi.spyOn(console, 'log').mockImplementation(() => {});
-	try {
-		expect(await build()).toHaveBeenCalledWith(expect.stringContaining('last successful export'));
-		expect(log).toHaveBeenCalledWith(
-			expect.stringContaining('::warning title=Flight log refresh::')
-		);
-		expect(renameSync).not.toHaveBeenCalled();
-		expect(rmSync).toHaveBeenCalledWith(expect.stringMatching(/\.tmp$/), { force: true });
-	} finally {
-		log.mockRestore();
-	}
+	expect(await build()).toHaveBeenCalledWith(expect.stringContaining('last successful export'));
+	expect(renameSync).not.toHaveBeenCalled();
+	expect(rmSync).toHaveBeenCalledWith(expect.stringMatching(/\.tmp$/), { force: true });
+});
+
+it('rejects a malformed export before replacing the last successful snapshot', async () => {
+	vi.mocked(existsSync).mockReturnValue(true);
+	vi.mocked(readFileSync).mockReturnValue('{"arcs":[]}');
+	expect(await build()).toHaveBeenCalledWith(expect.stringContaining('last successful export'));
+	expect(renameSync).not.toHaveBeenCalled();
 });
 
 it('fails if refresh and deployed snapshot recovery fail with no saved export', async () => {
@@ -58,6 +56,7 @@ it('fails if refresh and deployed snapshot recovery fail with no saved export', 
 
 it('replaces the saved export only after a successful refresh', async () => {
 	vi.mocked(existsSync).mockReturnValue(true);
+	vi.mocked(readFileSync).mockReturnValue('{"arcs":[],"airports":[]}');
 	expect(await build()).not.toHaveBeenCalled();
 	expect(renameSync).toHaveBeenCalledWith(
 		expect.stringMatching(/globe-arcs\.json\.tmp$/),
@@ -73,4 +72,21 @@ it('recovers the snapshot from the deployed build on a cache miss', async () => 
 	const snapshot = { arcs: [], airports: [] };
 	vi.stubGlobal('fetch', vi.fn().mockResolvedValue({ ok: true, json: async () => snapshot }));
 	expect(await build()).toHaveBeenCalledWith(expect.stringContaining('deployed build'));
+	expect(writeFileSync).toHaveBeenCalledWith(
+		expect.stringMatching(/globe-arcs\.json$/),
+		JSON.stringify(snapshot)
+	);
+});
+
+it('seeds clean preview builds from the public snapshot without invoking uvx', async () => {
+	vi.stubEnv('FLIGHT_RADAR_USERNAME', undefined);
+	vi.mocked(existsSync).mockReturnValue(false);
+	const snapshot = { arcs: [], airports: [] };
+	vi.stubGlobal('fetch', vi.fn().mockResolvedValue({ ok: true, json: async () => snapshot }));
+	await build();
+	expect(execFileSync).not.toHaveBeenCalled();
+	expect(writeFileSync).toHaveBeenCalledWith(
+		expect.stringMatching(/globe-arcs\.json$/),
+		JSON.stringify(snapshot)
+	);
 });

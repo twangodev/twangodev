@@ -100,11 +100,7 @@ function assertFlightLog(data: unknown): FlightLogData {
 	return log;
 }
 
-/**
- * The flight log ships with the bundle. The file itself is gitignored: CI
- * regenerates it via mfr24 before every build (see .github/workflows/svelte.yml),
- * and local dev needs a copy at src/lib/flights/globe-arcs.json.
- */
+/** The Vite sync-flight-log plugin prepares the gitignored snapshot before bundling. */
 export const flightLog: FlightLogData = assertFlightLog(flightLogJson);
 
 function parseDateMs(value: string | undefined): number | undefined {

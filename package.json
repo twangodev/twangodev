@@ -1,6 +1,7 @@
 {
 	"name": "twangodev",
 	"version": "0.0.1",
+	"packageManager": "bun@1.5.0",
 	"devDependencies": {
 		"@eslint/compat": "^2.1.1",
 		"@eslint/js": "^9.39.5",
@@ -64,6 +65,7 @@
 		"dev": "vite dev",
 		"dev:host": "vite dev --host",
 		"build": "vite build",
+		"build:workers": "sh scripts/workers-build.sh",
 		"preview": "vite preview",
 		"prepare": "svelte-kit sync || echo ''",
 		"check": "prettier --check . && svelte-kit sync && svelte-check --tsconfig ./tsconfig.json",

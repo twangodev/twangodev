@@ -1,0 +1,13 @@
+#!/bin/sh
+set -eu
+
+# Fetch the public history for git log --follow without relying on a saved remote.
+shallow=$(git rev-parse --is-shallow-repository)
+if [ "$shallow" = true ]; then
+    git fetch --unshallow --no-tags https://github.com/twangodev/twangodev.git "$(git rev-parse HEAD)"
+fi
+
+# Vite generates the flight snapshot and cobe declarations needed by svelte-check.
+bun run build
+bun run test
+bun run check
