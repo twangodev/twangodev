@@ -1,0 +1,38 @@
+/keys.gpg
+  Content-Type: application/pgp-keys
+  Content-Disposition: attachment; filename="keys.gpg"
+  Cache-Control: max-age=0, s-maxage=3600
+  Access-Control-Allow-Origin: *
+
+/.well-known/openpgpkey/policy
+  Content-Type: text/plain
+  Access-Control-Allow-Origin: *
+
+/.well-known/openpgpkey/hu/*
+  Content-Type: application/octet-stream
+  Access-Control-Allow-Origin: *
+
+/install/lfm-cli
+  Content-Type: text/plain; charset=utf-8
+
+/rss.xml
+  Content-Type: application/rss+xml; charset=utf-8
+
+/atom.xml
+  Content-Type: application/atom+xml; charset=utf-8
+
+/feed.json
+  Content-Type: application/feed+json
+
+/sitemap.xml
+  Content-Type: application/xml
+  Cache-Control: max-age=0, s-maxage=3600
+
+/llms.txt
+  Content-Type: text/markdown; charset=utf-8
+
+/llms-full.txt
+  Content-Type: text/markdown; charset=utf-8
+
+/writing/*.md
+  Content-Type: text/markdown; charset=utf-8
