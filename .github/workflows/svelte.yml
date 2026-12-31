@@ -8,73 +8,7 @@ on:
     - cron: '0 */3 * * *'
 
 jobs:
-  metrics:
-    runs-on: ubuntu-latest
-    concurrency:
-      group: ${{ github.workflow }}-metrics-${{ github.ref }}
-    steps:
-      - name: GitHub Metrics
-        uses: twangodev/gmetrics@v1.9.0
-        with:
-          token: ${{ secrets.METRICS_TOKEN || secrets.GITHUB_TOKEN }}
-          user: ${{ github.repository_owner }}
-          filename: github-metrics.svg
-          plugins_errors_fatal: yes
-          base: header, activity, community, repositories, metadata
-          base_hireable: yes
-          base_indepth: yes
-          commits_authoring: .user.login
-          repositories_affiliations: owner, collaborator, organization_member
-          repositories: 1000
-          repositories_batch: 25
-          plugin_languages: yes
-          plugin_languages_limit: 100
-          plugin_languages_sections: most-used
-          plugin_languages_details: percentage
-          plugin_languages_other: yes
-          plugin_languages_indepth: yes
-          plugin_people: yes
-          plugin_people_types: followers, following
-          plugin_people_limit: 100
-          plugin_people_size: 28
-
-      - name: Sidebar Metrics (WakaTime, Last.fm, Steam)
-        uses: twangodev/gmetrics@v1.9.0
-        with:
-          token: NOT_NEEDED
-          user: ${{ github.repository_owner }}
-          filename: github-metrics-sidebar.svg
-          base: ''
-          plugin_wakatime: yes
-          plugin_wakatime_token: ${{ secrets.WAKATIME_TOKEN }}
-          plugin_wakatime_days: 7
-          plugin_wakatime_sections: time, projects, languages, editors, os, projects-graphs, languages-graphs, editors-graphs, os-graphs
-          plugin_music: yes
-          plugin_music_provider: lastfm
-          plugin_music_mode: recent
-          plugin_music_user: ${{ vars.LASTFM_USER }}
-          plugin_music_token: ${{ secrets.LASTFM_TOKEN }}
-          plugin_music_limit: 8
-          plugin_steam: yes
-          plugin_steam_token: ${{ secrets.STEAM_TOKEN }}
-          plugin_steam_user: ${{ vars.STEAM_USER }}
-          plugin_steam_sections: player, most-played, recently-played
-          plugin_steam_recent_games_limit: 1
-
-      - name: Collect Metrics
-        run: |
-          mkdir -p metrics-out
-          cp github-metrics.svg metrics-out/
-          cp github-metrics-sidebar.svg metrics-out/
-
-      - name: Upload Metrics
-        uses: actions/upload-artifact@v7
-        with:
-          name: metrics
-          path: metrics-out/
-
   build:
-    needs: [metrics]
     runs-on: ubuntu-latest
     concurrency:
       group: ${{ github.workflow }}-build-${{ github.ref }}
@@ -83,11 +17,6 @@ jobs:
         uses: actions/checkout@v7
         with:
           fetch-depth: 0
-      - name: Download Metrics
-        uses: actions/download-artifact@v8
-        with:
-          name: metrics
-          path: static/metrics/
       - name: Install uv
         uses: astral-sh/setup-uv@v10.3.3
       - name: Setup Bun
@@ -122,10 +51,6 @@ jobs:
       name: github-pages
       url: ${{ steps.deployment.outputs.page_url }}
     steps:
-      - name: Checkout
-        uses: actions/checkout@v7
       - name: Deploy to GitHub Pages
         id: deployment
         uses: actions/deploy-pages@v5
-      - name: Bust camo cache
-        uses: twangodev/camo-buster@v1.0.0

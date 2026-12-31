@@ -7,11 +7,3 @@
 Read more about me at [twango.dev](https://twango.dev/?utm_source=github.com) :)
 
 </div>
-
-<br>
-<br>
-
-<div align="center">
-  <img src="https://twango.dev/metrics/github-metrics.svg" alt="GitHub Metrics" width="387">
-  <img src="https://twango.dev/metrics/github-metrics-sidebar.svg" alt="WakaTime & Last.fm" width="400">
-</div>
