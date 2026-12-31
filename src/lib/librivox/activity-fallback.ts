@@ -1,6 +1,6 @@
 import type { LibrivoxActivitySnapshot } from './activity';
 
-// Used for static exports and until the live snapshot arrives.
+// Used for Markdown exports and until the daily snapshot loads.
 export const LIBRIVOX_ACTIVITY_FALLBACK: LibrivoxActivitySnapshot = {
 	generatedAt: '2026-09-04T15:27:30.660Z',
 	storageBytes: 7579909966450,

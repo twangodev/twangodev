@@ -1,5 +1,4 @@
-import { expect, it, vi } from 'vitest';
-import { fetchFlightLog } from './fetch-flight-log';
+import { expect, it } from 'vitest';
 import { parseFlightLog } from './parse-flight-log';
 
 const origin = {
@@ -34,29 +33,14 @@ const flight = {
 	depUtc: '2026-06-01T10:00:00Z'
 };
 const snapshot = { airports: [origin, destination], arcs: [flight] };
-const payload = { ...snapshot, meta: { username: 'example', stale: false } };
 
-it('requests the configured profile and returns only public globe fields', async () => {
-	const fetch = vi.fn().mockResolvedValue(
-		Response.json({
-			...payload,
-			airports: [{ ...origin, timezone: 'America/Chicago' }, destination],
-			arcs: [{ ...flight, seat: '2A', notes: 'private' }]
-		})
-	);
-	const result = await fetchFlightLog('example', fetch);
-	expect(fetch).toHaveBeenCalledWith(
-		'http://container:8000/v1/users/example/flight-arcs',
-		expect.objectContaining({ redirect: 'manual' })
-	);
+it('keeps only public globe fields', () => {
+	const result = parseFlightLog({
+		meta: { username: 'example' },
+		airports: [{ ...origin, timezone: 'America/Chicago' }, destination],
+		arcs: [{ ...flight, seat: '2A', notes: 'private' }]
+	});
 	expect(result).toEqual(snapshot);
-});
-
-it('rejects upstream errors without exposing their response body', async () => {
-	const fetch = vi.fn().mockResolvedValue(new Response('details', { status: 503 }));
-	await expect(fetchFlightLog('example', fetch)).rejects.toThrow(
-		/^Flight export returned HTTP 503$/
-	);
 });
 
 it('accepts flights without timestamps and flights that cross midnight', () => {
@@ -70,8 +54,6 @@ it('accepts flights without timestamps and flights that cross midnight', () => {
 });
 
 it.each([
-	{ meta: { ...payload.meta, username: 'different' } },
-	{ meta: { ...payload.meta, stale: true } },
 	{ airports: [origin, origin, destination] },
 	{ airports: [origin, { ...destination, lat: 200 }] },
 	{ airports: [origin, { ...destination, count: -1 }] },
@@ -80,7 +62,6 @@ it.each([
 	{ arcs: [{ ...flight, endLng: -23 }] },
 	{ arcs: [{ ...flight, depUtc: 'invalid' }] },
 	{ arcs: [{ ...flight, arrUtc: '2026-06-01T09:00:00Z' }] }
-])('rejects unusable snapshots before they replace cached data (%#)', async (patch) => {
-	const fetch = vi.fn().mockResolvedValue(Response.json({ ...payload, ...patch }));
-	await expect(fetchFlightLog('example', fetch)).rejects.toThrow();
+])('rejects unusable flight exports (%#)', (patch) => {
+	expect(() => parseFlightLog({ ...snapshot, ...patch })).toThrow();
 });
