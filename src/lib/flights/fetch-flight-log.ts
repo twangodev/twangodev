@@ -7,7 +7,7 @@ export async function fetchFlightLog(
 ): Promise<FlightLogData> {
 	const response = await fetchImpl(
 		`http://container:8000/v1/users/${encodeURIComponent(username)}/flight-arcs`,
-		{ redirect: 'error', signal: AbortSignal.timeout(25_000) }
+		{ redirect: 'manual', signal: AbortSignal.timeout(25_000) }
 	);
 	if (!response.ok) throw new Error(`Flight export returned HTTP ${response.status}`);
 	const data = (await response.json()) as { meta?: { username?: string; stale?: boolean } };

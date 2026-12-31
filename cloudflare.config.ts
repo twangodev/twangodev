@@ -1,10 +1,17 @@
-import { bindings, defineConfig, triggers } from 'cf/config';
+import { bindings, defineConfig, defineContainer, exports } from 'cf/config';
+
+const flights = defineContainer({
+	name: 'twangodev-flights',
+	schedulingPolicy: 'durable-object',
+	images: { exporter: { dockerfile: './containers/flights/Dockerfile' } },
+	ssh: { enabled: false }
+});
 
 export default defineConfig(({ isPreview, mode }) => ({
 	worker: {
 		name: 'twangodev',
 		compatibilityDate: '2026-12-01',
-		entrypoint: './src/worker.ts',
+		entrypoint: isPreview ? './src/worker.ts' : './worker/index.ts',
 		workersDev: true,
 		previewUrls: true,
 		assets: {
@@ -13,10 +20,19 @@ export default defineConfig(({ isPreview, mode }) => ({
 		},
 		env: {
 			ASSETS: bindings.assets(),
-			...(!isPreview && { DEPLOY_HOOK_URL: bindings.secret() })
+			...(isPreview
+				? { PREVIEW: bindings.text('true') }
+				: {
+						REFRESH: bindings.durableObject({ worker: 'twangodev', exportName: 'DataRefresh' }),
+						JETBRAINS_MARKETPLACE_TOKEN: bindings.secret(),
+						FLIGHT_RADAR_USERNAME: bindings.secret()
+					})
 		},
-		triggers: isPreview ? [] : [triggers.scheduled({ schedule: '0 */3 * * *' })],
-		// Keep the domain switch independent of builds and previews.
+		...(!isPreview && {
+			exports: { DataRefresh: exports.durableObject({ storage: 'sqlite', container: flights }) }
+		}),
+		triggers: [],
 		...(mode === 'cutover' && !isPreview && { domains: ['twango.dev'] })
-	}
+	},
+	containers: isPreview ? [] : [flights]
 }));

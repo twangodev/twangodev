@@ -11,10 +11,11 @@ if [ "$shallow" = true ]; then
     git fetch --unshallow --no-tags https://github.com/twangodev/twangodev.git "$(git rev-parse HEAD)"
 fi
 
-# Vite generates the flight snapshot and cobe declarations needed by svelte-check.
+# Building cobe generates its declarations for svelte-check.
 bun run build
 bun run test
 bun run check
 
 # Select the Worker explicitly because this Bun workspace also contains cobe.
 ./node_modules/.bin/cf-wrangler build
+./node_modules/.bin/tsc --noEmit -p worker/tsconfig.json

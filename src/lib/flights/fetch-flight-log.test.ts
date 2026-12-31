@@ -47,7 +47,7 @@ it('requests the configured profile and returns only public globe fields', async
 	const result = await fetchFlightLog('example', fetch);
 	expect(fetch).toHaveBeenCalledWith(
 		'http://container:8000/v1/users/example/flight-arcs',
-		expect.objectContaining({ redirect: 'error' })
+		expect.objectContaining({ redirect: 'manual' })
 	);
 	expect(result).toEqual(snapshot);
 });
