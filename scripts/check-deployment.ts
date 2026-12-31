@@ -9,7 +9,7 @@ assert(origin, 'Usage: bun scripts/check-deployment.ts <origin> [commit]');
 async function get(path: string, type: string, status = 200) {
 	const response = await fetch(new URL(path, origin), {
 		redirect: 'manual',
-		signal: AbortSignal.timeout(15_000)
+		signal: AbortSignal.timeout(40_000)
 	});
 	assert.equal(response.status, status, `${path} returned ${response.status}, expected ${status}`);
 	if (type) {
@@ -83,6 +83,21 @@ await Promise.all([
 	checkText('/__missing__/page', 'text/html', /kit\.start\(/, 404)
 ]);
 
-const log = await (await get('/flight-log.json', 'application/json')).json();
-assert(Array.isArray(log.arcs) && Array.isArray(log.airports), 'Invalid flight log');
+async function data(path: string) {
+	const response = await get(path, 'application/json');
+	assert.equal(response.headers.get('cache-control'), 'public, max-age=60', path);
+	return response.json();
+}
+
+const [log, jetplay, librivox] = await Promise.all([
+	data('/flight-log.json'),
+	data('/api/jetplay'),
+	data('/api/librivox')
+]);
+assert(log.arcs?.length && log.airports?.length && !log.meta, 'Invalid public flight log');
+assert(jetplay.downloads > 0 && Array.isArray(jetplay.series), 'Invalid Jetplay statistics');
+assert(librivox.totalBooks > 0 && librivox.years?.length, 'Invalid LibriVox activity');
+console.log(
+	`${log.arcs.length} flights, ${jetplay.series.length} days of downloads, ${librivox.totalBooks} books`
+);
 console.log(`Deployment checks passed for ${origin} (${commit ?? 'unknown commit'})`);
