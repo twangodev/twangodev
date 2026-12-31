@@ -40,8 +40,9 @@ jobs:
         env:
           FLIGHT_RADAR_USERNAME: ${{ vars.FLIGHT_RADAR_USERNAME }}
           JETBRAINS_MARKETPLACE_TOKEN: ${{ secrets.JETBRAINS_MARKETPLACE_TOKEN }}
+      - run: bun run cf-wrangler build --mode production
       - name: Deploy static assets to Cloudflare
-        run: bunx --no-install cf deploy ./build
+        run: bunx --no-install cf deploy --prebuilt
         env:
           CLOUDFLARE_ACCOUNT_ID: ${{ vars.CLOUDFLARE_ACCOUNT_ID }}
           CLOUDFLARE_API_TOKEN: ${{ secrets.CLOUDFLARE_API_TOKEN }}

@@ -3,8 +3,13 @@
 [Deploy static site](https://github.com/twangodev/twangodev/actions/workflows/deploy.yml)
 runs on pushes to `main`, daily at 06:17 UTC, and on **Run workflow** for `main`.
 GitHub Actions builds the site, runs tests and checks, refreshes three JSON files,
-and uploads `build/` to the `twangodev` Worker with `bunx --no-install cf deploy ./build`.
+and uploads `build/` to the `twangodev` Worker.
 Cloudflare serves static files. The browser can cache the JSON for one minute.
+
+Production uses `bun run cf-wrangler build --mode production` and
+`bunx --no-install cf deploy --prebuilt`. Cloudflare requires the empty
+`DataRefresh` class while the previous namespace exists. It has no binding.
+The site never reads the old cache or starts the flight container.
 
 ## GitHub Actions settings
 
