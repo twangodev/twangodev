@@ -1,5 +1,5 @@
-import { asyncBufferFromUrl, parquetReadObjects } from 'hyparquet';
-import { compressors } from 'hyparquet-compressors';
+import { decompress } from 'fzstd';
+import { asyncBufferFromUrl, parquetMetadataAsync, parquetReadObjects } from 'hyparquet';
 import {
 	aggregateLibrivoxActivity,
 	type LibrivoxActivityItem,
@@ -31,12 +31,12 @@ export interface LibrivoxRepositoryStats {
 
 const DATASET = 'twangodev/librivox-mirror';
 const BOOK_SHARD = /^metadata\/books\/\d+\.parquet$/;
-const MAX_PARALLEL_READS = 6;
-const REQUEST_TIMEOUT_MS = 30_000;
+const MAX_PARALLEL_READS = 3;
+const REFRESH_TIMEOUT_MS = 25_000;
 const REVISION_SHA = /^[a-f0-9]{40}$/;
 
 export function huggingFaceDatasetUrl(): string {
-	return `https://huggingface.co/api/datasets/${DATASET}`;
+	return `https://huggingface.co/api/datasets/${DATASET}?expand[]=sha&expand[]=lastModified&expand[]=usedStorage`;
 }
 
 export function huggingFaceBooksTreeUrl(revision = 'main'): string {
@@ -138,22 +138,6 @@ export function parseHuggingFaceBookShards(value: unknown): HuggingFaceBookShard
 	return shards;
 }
 
-function fetchWithTimeout(fetchImpl: typeof fetch): typeof fetch {
-	return async (input, init) => {
-		const controller = new AbortController();
-		const timeout = setTimeout(() => controller.abort(), REQUEST_TIMEOUT_MS);
-		const signal = init?.signal
-			? AbortSignal.any([init.signal, controller.signal])
-			: controller.signal;
-
-		try {
-			return await fetchImpl(input, { ...init, signal });
-		} finally {
-			clearTimeout(timeout);
-		}
-	};
-}
-
 async function readActivityItems(
 	shard: HuggingFaceBookShard,
 	revision: string,
@@ -166,8 +150,9 @@ async function readActivityItems(
 	});
 	const rows = await parquetReadObjects({
 		file,
+		metadata: await parquetMetadataAsync(file, { initialFetchSize: 32 * 1024 }),
 		columns: ['archive_metadata', 'section_count'],
-		compressors
+		compressors: { ZSTD: (bytes) => decompress(bytes) }
 	});
 	return rows.map((row) => {
 		const metadata = row.archive_metadata;
@@ -183,12 +168,20 @@ async function readActivityItems(
 
 export async function fetchLibrivoxActivity(
 	fetchImpl: typeof fetch = fetch,
-	generatedAt = new Date()
-): Promise<LibrivoxActivitySnapshot> {
-	const timedFetch = fetchWithTimeout(fetchImpl);
+	generatedAt = new Date(),
+	previous?: LibrivoxActivitySnapshot & { revision?: string }
+): Promise<LibrivoxActivitySnapshot & { revision: string }> {
+	const signal = AbortSignal.timeout(REFRESH_TIMEOUT_MS);
+	const timedFetch: typeof fetch = (input, init) => fetchImpl(input, { ...init, signal });
 	const infoResponse = await timedFetch(huggingFaceDatasetUrl());
 	if (!infoResponse.ok) throw new Error(`Hugging Face info returned HTTP ${infoResponse.status}`);
 	const revision = parseHuggingFaceDatasetRevision(await infoResponse.json());
+	if (
+		previous?.revision === revision.sha &&
+		new Date(previous.generatedAt).getUTCFullYear() === generatedAt.getUTCFullYear()
+	) {
+		return { ...previous, revision: revision.sha, storageBytes: revision.usedStorage };
+	}
 
 	const [treeResponse, stateResponse] = await Promise.all([
 		timedFetch(huggingFaceBooksTreeUrl(revision.sha)),
@@ -212,6 +205,7 @@ export async function fetchLibrivoxActivity(
 	return {
 		...aggregateLibrivoxActivity(items, generatedAt),
 		...stats,
+		revision: revision.sha,
 		storageBytes: revision.usedStorage
 	};
 }

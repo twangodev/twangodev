@@ -1,5 +1,6 @@
-import { describe, expect, it } from 'vitest';
+import { describe, expect, it, vi } from 'vitest';
 import {
+	fetchLibrivoxActivity,
 	huggingFaceBookShardUrl,
 	huggingFaceBooksTreeUrl,
 	huggingFaceDatasetUrl,
@@ -12,7 +13,7 @@ import {
 describe('Hugging Face LibriVox source', () => {
 	it('points at the mirror book indexes', () => {
 		expect(huggingFaceDatasetUrl()).toBe(
-			'https://huggingface.co/api/datasets/twangodev/librivox-mirror'
+			'https://huggingface.co/api/datasets/twangodev/librivox-mirror?expand[]=sha&expand[]=lastModified&expand[]=usedStorage'
 		);
 		expect(huggingFaceBooksTreeUrl()).toBe(
 			'https://huggingface.co/api/datasets/twangodev/librivox-mirror/tree/main/metadata/books'
@@ -74,5 +75,50 @@ describe('Hugging Face LibriVox source', () => {
 	it('rejects a tree without book shards', () => {
 		expect(() => parseHuggingFaceBookShards({})).toThrow();
 		expect(() => parseHuggingFaceBookShards([])).toThrow();
+	});
+});
+
+describe('Refreshing LibriVox activity', () => {
+	const revision = {
+		sha: 'fc4759bf04378b29f8643e4bc0a73ee0f16071eb',
+		lastModified: '2026-09-01T16:19:00.000Z',
+		usedStorage: 7_579_909_966_450
+	};
+	const snapshot = {
+		revision: revision.sha,
+		generatedAt: '2026-09-01T16:20:00.000Z',
+		totalAudioSeconds: 100,
+		totalBooks: 5,
+		totalSegments: 10,
+		storageBytes: 7_000_000_000_000,
+		years: [{ year: 2026, weeks: [10] }]
+	};
+
+	it('only checks the revision when the cached activity is current', async () => {
+		const fetch = vi.fn<typeof globalThis.fetch>().mockResolvedValue(Response.json(revision));
+		const refreshed = await fetchLibrivoxActivity(fetch, new Date('2026-09-02'), snapshot);
+		expect(fetch).toHaveBeenCalledExactlyOnceWith(huggingFaceDatasetUrl(), {
+			signal: expect.any(AbortSignal)
+		});
+		expect(refreshed).toEqual({ ...snapshot, storageBytes: revision.usedStorage });
+	});
+
+	it.each([
+		['changed revision', '2026-09-02', '0'.repeat(40)],
+		['new calendar year', '2027-01-01', revision.sha]
+	])('reads pinned shards for a %s and rejects partial data', async (_, date, sha) => {
+		const fetch = vi
+			.fn<typeof globalThis.fetch>()
+			.mockResolvedValueOnce(Response.json({ ...revision, sha }))
+			.mockResolvedValueOnce(new Response(null, { status: 503 }))
+			.mockResolvedValueOnce(Response.json({}));
+		await expect(fetchLibrivoxActivity(fetch, new Date(date), snapshot)).rejects.toThrow(
+			'Hugging Face tree returned HTTP 503'
+		);
+		expect(fetch.mock.calls.map(([url]) => url)).toEqual([
+			huggingFaceDatasetUrl(),
+			huggingFaceBooksTreeUrl(sha),
+			huggingFaceSyncStateUrl(sha)
+		]);
 	});
 });
