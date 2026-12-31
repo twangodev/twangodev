@@ -1,5 +1,5 @@
 <script lang="ts">
-	import { onMount } from 'svelte';
+	import { untrack } from 'svelte';
 	import {
 		Crosshair,
 		Gauge,
@@ -15,21 +15,17 @@
 	import RouteInspector from '$lib/components/flights/RouteInspector.svelte';
 	import { arcControls, arcPoint, projectPoint, type View } from '$lib/globe/route-picking';
 	import type { RouteInspectorHandle } from '$lib/globe/route-camera';
-	import { bio } from '$lib/bio.svelte';
-	import SEO from '$lib/components/SEO.svelte';
+	import type { BioOverride } from '$lib/bio.svelte';
 	import AirportLabel from '$lib/components/flights/AirportLabel.svelte';
 	import { compactMilesFormatFor, formatCompactMiles } from '$lib/flights/format';
 	import { interpolateGreatCircle } from '$lib/globe/projection';
-	import { breadcrumbSchema } from '$lib/schema';
-	import type { FlightAirport, FlightRoute } from '$lib/flights/data';
+	import { useFlightMap } from '../map.svelte';
+	import type { FlightRoute } from '$lib/flights/data';
 
-	const { data } = $props();
-	const flights = $derived(data.flights as FlightRoute[]);
-	const markers = $derived(data.markers);
-	const airports = $derived(data.airports as FlightAirport[]);
-	const totalMiles = $derived(data.totalMiles as number);
+	const data = useFlightMap(playbackBio);
+	const { flights, markers, airports, totalMiles } = data;
 
-	let canvasEl = $state<HTMLCanvasElement>(null!);
+	let canvas = $state<HTMLCanvasElement>();
 	let inspector: RouteInspectorHandle | undefined;
 	let routeFocused = $state(false);
 	let dragGlobe: (dx: number, dy: number) => void = () => {};
@@ -225,8 +221,8 @@
 		return 0.5 + easeInOut((distance - shortDistance) / (medianDistance - shortDistance)) * 0.5;
 	}
 
-	$effect(() => {
-		if (!activeFlight) return;
+	function playbackBio(): BioOverride | null {
+		if (!activeFlight) return null;
 		const fromAirport = airportByIata.get(activeFlight.fromIata);
 		const toAirport = airportByIata.get(activeFlight.toIata);
 		const airportDescription =
@@ -234,7 +230,7 @@
 				? `${fromAirport.name} to ${toAirport.name}.`
 				: 'chronological playback of the flight log.';
 
-		bio.set({
+		return {
 			headingRoute: { from: activeFlight.fromIata, to: activeFlight.toIata },
 			description: airportDescription,
 			handwriting: playing
@@ -264,8 +260,8 @@
 					annotation: `${follow ? 'following' : 'free camera'}, ${repeat ? 'repeat' : 'single pass'}`
 				}
 			]
-		});
-	});
+		};
+	}
 
 	function setCursor(value: number) {
 		trackCursor = Math.min(Math.max(value, 0), Math.max(0, trackLength - 0.001));
@@ -336,7 +332,8 @@
 		return markers;
 	}
 
-	onMount(() => {
+	function mountGlobe(canvasEl: HTMLCanvasElement) {
+		canvas = canvasEl;
 		if (flights.length === 0) return;
 
 		let phi = 0;
@@ -384,7 +381,7 @@
 			markers: buildPlaybackMarkers(),
 			markerElevation: 0,
 			arcWidth: 0.48,
-			arcs: buildPlaybackArcs()
+			arcs: untrack(buildPlaybackArcs)
 		});
 
 		let animationId: number;
@@ -455,28 +452,16 @@
 			themeObserver.disconnect();
 
 			globe.destroy();
-			bio.clear();
 		};
-	});
+	}
 </script>
-
-<SEO
-	title="Flight Watch"
-	description="Chronological playback of flights"
-	canonical="/flights/watch"
-	jsonLd={breadcrumbSchema([
-		{ name: 'Home', url: '/' },
-		{ name: 'Flights', url: '/flights' },
-		{ name: 'Watch', url: '/flights/watch' }
-	])}
-/>
 
 <div class="relative flex min-h-[calc(100svh-16rem)] flex-1 flex-col overflow-hidden">
 	<div class="relative flex min-h-0 flex-1 items-center justify-center">
 		<div class="relative aspect-square max-h-[calc(100svh-18rem)] w-full max-w-5xl">
-			<div class="globe-scene globe-edge-fade" class:route-focused={routeFocused}>
+			<div class={['globe-scene globe-edge-fade', { 'route-focused': routeFocused }]}>
 				<canvas
-					bind:this={canvasEl}
+					{@attach mountGlobe}
 					style="cursor: grab; touch-action: none"
 					class="absolute inset-0 h-full w-full"
 				></canvas>
@@ -486,12 +471,14 @@
 				{/each}
 				{#if activeFlight}
 					<div
-						class="active-flight-ping pointer-events-none absolute"
+						class={[
+							'active-flight-ping pointer-events-none absolute',
+							{ 'active-flight-ping--occluded': !activeDot.visible }
+						]}
 						style:left={`${activeDot.x}px`}
 						style:top={`${activeDot.y}px`}
 						style:opacity={activeDot.visible ? 1 : 0.38}
 						style:--active-flight-pulse={activeDot.pulse}
-						class:active-flight-ping--occluded={!activeDot.visible}
 					>
 						<span></span>
 					</div>
@@ -500,7 +487,7 @@
 			<RouteInspector
 				bind:this={inspector}
 				onfocuschange={(focused) => (routeFocused = focused)}
-				canvas={canvasEl}
+				{canvas}
 				routes={data.routeSummaries}
 				routeIds={flights.map((flight) => flight.routeId)}
 				ondrag={(dx, dy) => dragGlobe(dx, dy)}
@@ -569,9 +556,7 @@
 				<button
 					type="button"
 					aria-label={follow ? 'Disable follow camera' : 'Follow active flight'}
-					class="control-button"
-					class:control-button--active={follow}
-					class:text-text={follow}
+					class={['control-button', follow && 'control-button--active text-text']}
 					onclick={() => (follow = !follow)}
 				>
 					<Crosshair size={15} strokeWidth={1.8} />
@@ -579,9 +564,7 @@
 				<button
 					type="button"
 					aria-label={repeat ? 'Disable repeat' : 'Enable repeat'}
-					class="control-button"
-					class:control-button--active={repeat}
-					class:text-text={repeat}
+					class={['control-button', repeat && 'control-button--active text-text']}
 					onclick={() => (repeat = !repeat)}
 				>
 					<Repeat size={15} strokeWidth={1.8} />

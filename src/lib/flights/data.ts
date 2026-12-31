@@ -1,6 +1,5 @@
 import { summarizeRoutes, type RouteSummary } from './route-summaries';
 import type { Arc as GlobeArc } from '$lib/globe/projection';
-import flightLogJson from './globe-arcs.json';
 
 export interface RawFlightArc {
 	startLat: number;
@@ -91,17 +90,6 @@ export function haversine(lat1: number, lon1: number, lat2: number, lon2: number
 		Math.cos((lat1 * Math.PI) / 180) * Math.cos((lat2 * Math.PI) / 180) * Math.sin(dLon / 2) ** 2;
 	return EARTH_RADIUS_MILES * 2 * Math.asin(Math.sqrt(a));
 }
-
-function assertFlightLog(data: unknown): FlightLogData {
-	const log = data as FlightLogData;
-	if (!Array.isArray(log?.arcs) || !Array.isArray(log?.airports)) {
-		throw new Error('Unsupported flight log format');
-	}
-	return log;
-}
-
-/** The Vite sync-flight-log plugin prepares the gitignored snapshot before bundling. */
-export const flightLog: FlightLogData = assertFlightLog(flightLogJson);
 
 function parseDateMs(value: string | undefined): number | undefined {
 	if (!value) return undefined;

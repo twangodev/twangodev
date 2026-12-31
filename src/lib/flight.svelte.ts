@@ -7,7 +7,8 @@ import {
 	formatCityLabel,
 	formatLocationInfo
 } from './flight-location';
-import { flightLog } from './flights/data';
+import type { FlightLogData } from './flights/data';
+import { parseFlightLog } from './flights/parse-flight-log';
 
 export type { Airport, Arc };
 
@@ -35,16 +36,34 @@ const MAX_LAYOVER_MS = 24 * 60 * 60 * 1000;
 const TICK_MS = 1_000;
 
 class FlightTracker {
-	// The flight log ships with the bundle, so only the clock is reactive.
-	readonly arcs: Arc[] = flightLog.arcs;
-	readonly airports: Airport[] = flightLog.airports;
+	log = $state.raw<FlightLogData | null>(null);
+	failed = $state(false);
+	readonly arcs = $derived(this.log?.arcs ?? []);
+	readonly airports = $derived(this.log?.airports ?? []);
 	now = $state(Date.now());
 
 	#started = false;
+	#loading = false;
+
+	async load() {
+		if (this.#loading || this.log) return;
+		this.#loading = true;
+		this.failed = false;
+		try {
+			const response = await fetch('/flight-log.json', { signal: AbortSignal.timeout(30_000) });
+			if (!response.ok) throw new Error(`Flight log returned HTTP ${response.status}`);
+			this.log = parseFlightLog(await response.json());
+		} catch {
+			this.failed = true;
+		} finally {
+			this.#loading = false;
+		}
+	}
 
 	start(): () => void {
 		if (typeof window === 'undefined' || this.#started) return () => {};
 		this.#started = true;
+		void this.load();
 		const tick = setInterval(() => (this.now = Date.now()), TICK_MS);
 		return () => {
 			clearInterval(tick);

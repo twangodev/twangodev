@@ -18,14 +18,17 @@ export interface BioOverride {
 }
 
 class BioState {
-	override = $state<BioOverride | null>(null);
+	#read = $state<(() => BioOverride | null) | null>(null);
 
-	set(override: BioOverride): void {
-		this.override = override;
+	get override(): BioOverride | null {
+		return this.#read?.() ?? null;
 	}
 
-	clear(): void {
-		this.override = null;
+	bind(read: () => BioOverride | null) {
+		this.#read = read;
+		return () => {
+			if (this.#read === read) this.#read = null;
+		};
 	}
 }
 

@@ -1,16 +1,12 @@
 <script lang="ts">
-	import { onMount } from 'svelte';
 	import createGlobe from 'cobe';
 	import RouteInspector from '$lib/components/flights/RouteInspector.svelte';
 	import type { RouteInspectorHandle } from '$lib/globe/route-camera';
-	import SEO from '$lib/components/SEO.svelte';
 	import AirportLabel from '$lib/components/flights/AirportLabel.svelte';
-	import { breadcrumbSchema } from '$lib/schema';
+	import { useFlightMap } from '../map.svelte';
 
-	const { data } = $props();
-	const flights = $derived(data.arcs);
-	const markers = $derived(data.markers);
-	const airports = $derived(data.airports);
+	const data = useFlightMap();
+	const { arcs: flights, markers, airports } = data;
 	const maxAirportCount = $derived(airports.length > 0 ? airports[0].count : 1);
 	const airportLabels = $derived(
 		airports.map(
@@ -40,7 +36,7 @@
 		)
 	);
 
-	let canvasEl = $state<HTMLCanvasElement>(null!);
+	let canvas = $state<HTMLCanvasElement>();
 	let inspector: RouteInspectorHandle | undefined;
 	let routeFocused = $state(false);
 	let dragGlobe: (dx: number, dy: number) => void = () => {};
@@ -89,7 +85,8 @@
 		}))
 	);
 
-	onMount(() => {
+	function mountGlobe(canvasEl: HTMLCanvasElement) {
+		canvas = canvasEl;
 		let phi = 0;
 		let theta = THETA;
 
@@ -150,25 +147,14 @@
 
 			globe.destroy();
 		};
-	});
+	}
 </script>
-
-<SEO
-	title="Flight Routes"
-	description="A static globe of every flight route"
-	canonical="/flights/routes"
-	jsonLd={breadcrumbSchema([
-		{ name: 'Home', url: '/' },
-		{ name: 'Flights', url: '/flights' },
-		{ name: 'Routes', url: '/flights/routes' }
-	])}
-/>
 
 <div class="relative flex min-h-0 flex-1 items-center justify-center overflow-hidden">
 	<div class="relative aspect-square max-h-[calc(100svh-16rem)] w-full max-w-5xl">
-		<div class="globe-scene globe-edge-fade" class:route-focused={routeFocused}>
+		<div class={['globe-scene globe-edge-fade', { 'route-focused': routeFocused }]}>
 			<canvas
-				bind:this={canvasEl}
+				{@attach mountGlobe}
 				style="cursor: grab; touch-action: none"
 				class="absolute inset-0 h-full w-full"
 			></canvas>
@@ -180,7 +166,7 @@
 		<RouteInspector
 			bind:this={inspector}
 			onfocuschange={(focused) => (routeFocused = focused)}
-			canvas={canvasEl}
+			{canvas}
 			routes={data.routeSummaries}
 			routeIds={data.arcRouteIds}
 			ondrag={(dx, dy) => dragGlobe(dx, dy)}

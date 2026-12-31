@@ -1,18 +1,14 @@
 <script lang="ts">
-	import { onMount } from 'svelte';
 	import { Play, Route } from '@lucide/svelte';
 	import { resolve } from '$app/paths';
 	import createGlobe from 'cobe';
 	import RouteInspector from '$lib/components/flights/RouteInspector.svelte';
 	import type { RouteInspectorHandle } from '$lib/globe/route-camera';
-	import SEO from '$lib/components/SEO.svelte';
 	import AirportLabel from '$lib/components/flights/AirportLabel.svelte';
-	import { breadcrumbSchema } from '$lib/schema';
+	import { useFlightMap } from './map.svelte';
 
-	const { data } = $props();
-	const flights = $derived(data.arcs);
-	const markers = $derived(data.markers);
-	const airports = $derived(data.airports);
+	const data = useFlightMap();
+	const { arcs: flights, markers, airports } = data;
 	const maxAirportCount = $derived(airports.length > 0 ? airports[0].count : 1);
 	const airportLabels = $derived(
 		airports.map(
@@ -42,7 +38,7 @@
 		)
 	);
 
-	let canvasEl = $state<HTMLCanvasElement>(null!);
+	let canvas = $state<HTMLCanvasElement>();
 	let inspector: RouteInspectorHandle | undefined;
 	let routeFocused = $state(false);
 	let dragGlobe: (dx: number, dy: number) => void = () => {};
@@ -93,7 +89,8 @@
 		flights.map((_: unknown, i: number) => hslToRgb((i * 137.508) % 360, 80, 65))
 	);
 
-	onMount(() => {
+	function mountGlobe(canvasEl: HTMLCanvasElement) {
+		canvas = canvasEl;
 		let phi = 0;
 		let dragging = false;
 		let pointerMovement = 0;
@@ -200,18 +197,8 @@
 
 			globe.destroy();
 		};
-	});
+	}
 </script>
-
-<SEO
-	title="Flights"
-	description="Interactive globe visualization of flights"
-	canonical="/flights"
-	jsonLd={breadcrumbSchema([
-		{ name: 'Home', url: '/' },
-		{ name: 'Flights', url: '/flights' }
-	])}
-/>
 
 <div class="relative flex min-h-0 flex-1 items-center justify-center overflow-hidden">
 	<div class="relative aspect-square max-h-[calc(100svh-16rem)] w-full max-w-5xl">
@@ -236,9 +223,9 @@
 				<Route size={17} strokeWidth={1.8} />
 			</a>
 		</nav>
-		<div class="globe-scene globe-edge-fade" class:route-focused={routeFocused}>
+		<div class={['globe-scene globe-edge-fade', { 'route-focused': routeFocused }]}>
 			<canvas
-				bind:this={canvasEl}
+				{@attach mountGlobe}
 				style="cursor: grab; touch-action: none"
 				class="absolute inset-0 h-full w-full"
 			></canvas>
@@ -250,7 +237,7 @@
 		<RouteInspector
 			bind:this={inspector}
 			onfocuschange={(focused) => (routeFocused = focused)}
-			canvas={canvasEl}
+			{canvas}
 			routes={data.routeSummaries}
 			routeIds={data.arcRouteIds}
 			ondrag={(dx, dy) => dragGlobe(dx, dy)}
