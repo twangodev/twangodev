@@ -1,4 +1,4 @@
-import { bindings, defineConfig } from 'cf/config';
+import { bindings, defineConfig, triggers } from 'cf/config';
 
 export default defineConfig(({ isPreview, mode }) => ({
 	worker: {
@@ -12,8 +12,10 @@ export default defineConfig(({ isPreview, mode }) => ({
 			notFoundHandling: '404-page'
 		},
 		env: {
-			ASSETS: bindings.assets()
+			ASSETS: bindings.assets(),
+			...(!isPreview && { DEPLOY_HOOK_URL: bindings.secret() })
 		},
+		triggers: isPreview ? [] : [triggers.scheduled({ schedule: '0 */3 * * *' })],
 		// Keep the domain switch independent of builds and previews.
 		...(mode === 'cutover' && !isPreview && { domains: ['twango.dev'] })
 	}
