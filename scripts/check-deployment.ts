@@ -95,7 +95,7 @@ const [log, jetplay, librivox] = await Promise.all([
 	data('/api/librivox')
 ]);
 assert(log.arcs?.length && log.airports?.length && !log.meta, 'Invalid public flight log');
-assert(jetplay.downloads > 0 && Array.isArray(jetplay.series), 'Invalid Jetplay statistics');
+assert(jetplay.downloads > 0 && jetplay.series?.length, 'Invalid Jetplay statistics');
 assert(librivox.totalBooks > 0 && librivox.years?.length, 'Invalid LibriVox activity');
 console.log(
 	`${log.arcs.length} flights, ${jetplay.series.length} days of downloads, ${librivox.totalBooks} books`

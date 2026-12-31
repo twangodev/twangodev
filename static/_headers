@@ -1,3 +1,15 @@
+/api/jetplay
+  Content-Type: application/json
+  Cache-Control: public, max-age=60
+
+/api/librivox
+  Content-Type: application/json
+  Cache-Control: public, max-age=60
+
+/flight-log.json
+  Content-Type: application/json
+  Cache-Control: public, max-age=60
+
 /keys.gpg
   Content-Type: application/pgp-keys
   Content-Disposition: attachment; filename="keys.gpg"
