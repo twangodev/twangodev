@@ -17,8 +17,10 @@ Cloudflare serves static files. The browser can cache the JSON for one minute.
 
 The build writes public airport and route fields to `/flight-log.json`, download
 totals and history to `/api/jetplay`, and mirror activity to `/api/librivox`.
-If a source fails, the build reuses its last valid data from twango.dev and logs
-a warning. If neither copy is usable, the build stops and production stays live.
+If a source fails, the build reuses its last valid published data and logs a
+warning. GitHub Actions reads backups and verifies the deployment through the
+production Worker's `workers.dev` address because the custom domain can block
+automated requests. If neither copy is usable, the build stops and production stays live.
 
 ## Local and branch previews
 

@@ -19,6 +19,8 @@ jobs:
     if: github.ref == 'refs/heads/main'
     runs-on: ubuntu-latest
     timeout-minutes: 20
+    env:
+      WORKER_ORIGIN: https://twangodev.twango.workers.dev
     steps:
       - uses: actions/checkout@v7
         with:
@@ -47,6 +49,6 @@ jobs:
         run: |
           for delay in 0 10 20 40; do
             sleep "$delay"
-            bun run check:deployment https://twango.dev "$GITHUB_SHA" && exit 0
+            bun run check:deployment "$WORKER_ORIGIN" "$GITHUB_SHA" && exit 0
           done
           exit 1

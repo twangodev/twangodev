@@ -39,8 +39,20 @@ beforeEach(() => {
 });
 
 afterEach(() => {
+	vi.unstubAllEnvs();
 	vi.unstubAllGlobals();
 	vi.restoreAllMocks();
+});
+
+it('reads backups from the deployment origin when running in CI', async () => {
+	vi.stubEnv('WORKER_ORIGIN', 'https://example.workers.dev');
+	const fetch = vi.fn(async () => Response.json(activity));
+	vi.stubGlobal('fetch', fetch);
+	await collectDataSnapshots(async () => flights, 'token');
+	expect(fetch).toHaveBeenCalledWith(
+		new URL('https://example.workers.dev/api/librivox'),
+		expect.objectContaining({ redirect: 'error' })
+	);
 });
 
 it('publishes only public fields and passes the previous mirror revision to the reader', async () => {

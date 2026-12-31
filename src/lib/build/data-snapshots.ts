@@ -11,7 +11,7 @@ import {
 import { fetchLibrivoxActivity } from '../librivox/hugging-face';
 
 async function published(path: string): Promise<unknown> {
-	const response = await fetch(new URL(path, site.url), {
+	const response = await fetch(new URL(path, process.env.WORKER_ORIGIN ?? site.url), {
 		redirect: 'error',
 		signal: AbortSignal.timeout(15_000)
 	});
@@ -24,9 +24,16 @@ function positiveCount(value: number) {
 }
 
 async function jetplaySnapshot(token?: string) {
+	function fallback(source: string, error: unknown) {
+		const status =
+			error instanceof Error && error.message.match(/^Marketplace returned HTTP \d{3}$/);
+		console.warn(`Using the published Jetplay ${source}`, status ? status[0] : '');
+		return null;
+	}
+
 	const [total, history] = await Promise.all([
-		fetchJetplayTotal().catch(() => null),
-		fetchJetplayHistory(token ?? '').catch(() => null)
+		fetchJetplayTotal().catch((error) => fallback('download total', error)),
+		fetchJetplayHistory(token ?? '').catch((error) => fallback('history', error))
 	]);
 	if (total && history?.length) return { downloads: total, series: history };
 
@@ -38,8 +45,6 @@ async function jetplaySnapshot(token?: string) {
 	const series = history?.length ? history : previous.series;
 	if (!positiveCount(downloads) || !Array.isArray(series) || !series.length)
 		throw new Error('Missing Jetplay total or daily history');
-	if (!total) console.warn('Using the published Jetplay download total');
-	if (!history?.length) console.warn('Using the published Jetplay history');
 	return {
 		downloads,
 		series: series.map(({ date, downloads }) => {
