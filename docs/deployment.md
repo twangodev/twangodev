@@ -24,8 +24,12 @@ download history needs the [Marketplace token](https://plugins.jetbrains.com/aut
 | `/api/librivox`    | 3 hours, reusing the chart when the mirror revision is unchanged |
 | `/flight-log.json` | 1 hour                                                           |
 
-Browsers and Cloudflare cache each response for 60 seconds. On a cache miss,
-the `DataRefresh` Durable Object reads the last successful snapshot from SQLite.
+Browsers and Cloudflare cache each response for 60 seconds. The zone's **Respect
+Worker browser TTL for site data** cache rule lets those paths use the Worker's
+`Cache-Control` header. Previews use `global_fetch_strictly_public` to reach
+the same public URLs as browsers.
+
+On a cache miss, the `DataRefresh` Durable Object reads the last successful snapshot from SQLite.
 The first request for a source waits for the initial fetch. Later visitors get the
 saved result immediately while expired data refreshes in the background.
 Concurrent requests share one refresh per source. A failed refresh keeps the last

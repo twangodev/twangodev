@@ -11,6 +11,7 @@ export default defineConfig(({ isPreview, mode }) => ({
 	worker: {
 		name: 'twangodev',
 		compatibilityDate: '2026-12-01',
+		...(isPreview && { compatibilityFlags: ['global_fetch_strictly_public'] }),
 		entrypoint: isPreview ? './src/worker.ts' : './worker/index.ts',
 		workersDev: true,
 		previewUrls: true,
