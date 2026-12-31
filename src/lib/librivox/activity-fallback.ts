@@ -1,6 +1,6 @@
 import type { LibrivoxActivitySnapshot } from './activity';
 
-// Last-known mirror snapshot, used only when Hugging Face is unavailable during a build.
+// Used for static exports and until the live snapshot arrives.
 export const LIBRIVOX_ACTIVITY_FALLBACK: LibrivoxActivitySnapshot = {
 	generatedAt: '2026-09-04T15:27:30.660Z',
 	storageBytes: 7579909966450,

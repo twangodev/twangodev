@@ -1,26 +1,31 @@
 <script module lang="ts">
-	import type { LibrivoxActivitySnapshot } from '$lib/librivox/activity';
+	import {
+		LIBRIVOX_ACTIVITY_FALLBACK,
+		type LibrivoxActivitySnapshot
+	} from '$lib/librivox/activity';
 	import type { AgentText } from '$lib/writing/agent-text';
 	import { markdownTable } from '$lib/writing/agent-table';
 
-	// Refetched from the mirror's Hugging Face book indexes at build time (see vite.config.ts).
-	declare const __LIBRIVOX_ACTIVITY__: LibrivoxActivitySnapshot;
+	function yearlySummary(snapshot: LibrivoxActivitySnapshot) {
+		return {
+			firstYear: snapshot.years[0]?.year,
+			lastYear: snapshot.years.at(-1)?.year,
+			yearTotals: snapshot.years.map(({ year, weeks }) => [
+				year,
+				weeks.reduce((sum, count) => sum + count, 0)
+			])
+		};
+	}
 
-	const snapshot = __LIBRIVOX_ACTIVITY__;
-	const yearTotals = snapshot.years.map(({ year, weeks }) => [
-		year,
-		weeks.reduce((sum, count) => sum + count, 0)
-	]);
-	const firstYear = snapshot.years[0]?.year;
-	const lastYear = snapshot.years.at(-1)?.year;
-	const peakWeek = Math.max(1, ...snapshot.years.flatMap(({ weeks }) => weeks));
-
-	export const agentText: AgentText = () =>
-		[
-			`Weekly publication activity for ${snapshot.totalSegments.toLocaleString('en-US')} mirrored LibriVox audio segments from ${firstYear} through ${lastYear}, based on each book's Internet Archive publicdate stored in the mirror. Interactive week details divide each day into three-hour UTC windows.`,
+	export const agentText: AgentText = () => {
+		const snapshot = LIBRIVOX_ACTIVITY_FALLBACK;
+		const { firstYear, lastYear, yearTotals } = yearlySummary(snapshot);
+		return [
+			`Weekly publication activity for ${snapshot.totalSegments.toLocaleString('en-US')} mirrored LibriVox audio segments from ${firstYear} through ${lastYear} as of ${snapshot.generatedAt.slice(0, 10)}, based on each book's Internet Archive publicdate stored in the mirror. Interactive week details divide each day into three-hour UTC windows.`,
 			'',
 			markdownTable(['Year', 'Segments'], yearTotals)
 		].join('\n');
+	};
 </script>
 
 <script lang="ts">
@@ -34,6 +39,7 @@
 	import { LineChart } from 'layerchart';
 	import { Spring, prefersReducedMotion } from 'svelte/motion';
 	import ChartA11yTable from './ChartA11yTable.svelte';
+	import { librivoxActivity } from './live-stats';
 
 	interface ActiveWeek {
 		bins: number[];
@@ -47,7 +53,21 @@
 	const WEEK_MS = 7 * DAY_MS;
 	const TOOLTIP_WIDTH = 320;
 	const TOOLTIP_HEIGHT = 190;
-	const generatedAt = new Date(snapshot.generatedAt);
+	const snapshot = $derived($librivoxActivity);
+	const { firstYear, lastYear, yearTotals } = $derived(yearlySummary(snapshot));
+	const generatedAt = $derived(new Date(snapshot.generatedAt));
+	const peakWeek = $derived(Math.max(1, ...snapshot.years.flatMap(({ weeks }) => weeks)));
+	const rows = $derived(
+		snapshot.years.map(({ year, weeks }, row) => ({
+			year,
+			cells: weeks.map((count, week) => ({
+				index: row * 53 + week,
+				count,
+				label: cellLabel(year, week, count),
+				future: weekStart(year, week) > generatedAt
+			}))
+		}))
+	);
 	const detailConfig = {
 		segments: { label: 'Segments', color: 'var(--color-chart-2)' }
 	} satisfies Chart.ChartConfig;
@@ -71,20 +91,27 @@
 		{ label: 'Nov', column: 44 },
 		{ label: 'Dec', column: 48 }
 	];
-	const lastYearIndex = Math.max(snapshot.years.length - 1, 0);
-	const initialWeek = Math.min(
-		52,
-		Math.max(0, Math.floor((generatedAt.getTime() - Date.UTC(lastYear ?? 0, 0, 1)) / WEEK_MS))
+	const lastYearIndex = $derived(Math.max(snapshot.years.length - 1, 0));
+	const initialWeek = $derived(
+		Math.min(
+			52,
+			Math.max(0, Math.floor((generatedAt.getTime() - Date.UTC(lastYear ?? 0, 0, 1)) / WEEK_MS))
+		)
 	);
 	const hoverPosition = new Spring(
 		{ x: 12, y: 12 },
 		{ stiffness: 0.13, damping: 0.72, precision: 0.25 }
 	);
 
-	let activityGrid: HTMLDivElement | undefined = $state();
-	let activeWeek: ActiveWeek | undefined = $state();
+	let selectedWeek = $state<{ year: number; week: number }>();
+	const activeWeek = $derived.by(() => {
+		const selected = selectedWeek;
+		if (!selected) return;
+		const row = snapshot.years.find(({ year }) => year === selected.year);
+		if (row) return selectWeek(row, selected.week);
+	});
 	let pinned = $state(false);
-	let keyboardIndex = $state(lastYearIndex * 53 + initialWeek);
+	let keyboardIndex = $derived(lastYearIndex * 53 + initialWeek);
 	const detailData = $derived(activeWeek?.bins.map((segments, slot) => ({ segments, slot })) ?? []);
 	const detailPeak = $derived(Math.max(1, ...detailData.map(({ segments }) => segments)));
 	const activeRange = $derived(activeWeek ? weekRangeLabel(activeWeek.year, activeWeek.week) : '');
@@ -135,18 +162,14 @@
 		return bins;
 	}
 
-	function selectWeek(row: LibrivoxActivityYear, week: number, count: number): ActiveWeek {
+	function selectWeek(row: LibrivoxActivityYear, week: number): ActiveWeek {
 		return {
 			bins: expandBins(row.windows?.[week]),
-			count,
+			count: row.weeks[week],
 			hasBreakdown: row.windows !== undefined,
 			week,
 			year: row.year
 		};
-	}
-
-	function sameWeek(a: ActiveWeek | undefined, b: ActiveWeek): boolean {
-		return a?.year === b.year && a.week === b.week;
 	}
 
 	function setTooltipPosition(x: number, y: number, instant = false): void {
@@ -168,15 +191,10 @@
 		setTooltipPosition(x, rect.top - 42, true);
 	}
 
-	function handlePointerEnter(
-		event: PointerEvent,
-		row: LibrivoxActivityYear,
-		week: number,
-		count: number
-	): void {
+	function handlePointerEnter(event: PointerEvent, year: number, week: number): void {
 		if (pinned || event.pointerType === 'touch') return;
 		const wasActive = activeWeek !== undefined;
-		activeWeek = selectWeek(row, week, count);
+		selectedWeek = { year, week };
 		setTooltipPosition(event.clientX, event.clientY, !wasActive);
 	}
 
@@ -186,47 +204,28 @@
 		}
 	}
 
-	function handleCellClick(
-		event: MouseEvent,
-		row: LibrivoxActivityYear,
-		week: number,
-		count: number
-	): void {
-		const selected = selectWeek(row, week, count);
-		if (pinned && sameWeek(activeWeek, selected)) {
+	function handleCellClick(event: MouseEvent, year: number, week: number): void {
+		if (pinned && selectedWeek?.year === year && selectedWeek.week === week) {
 			pinned = false;
-			activeWeek = undefined;
+			selectedWeek = undefined;
 			return;
 		}
 
-		activeWeek = selected;
+		selectedWeek = { year, week };
 		pinned = true;
 		setTooltipNearCell(event.currentTarget as HTMLElement);
 	}
 
-	function handleCellFocus(
-		event: FocusEvent,
-		row: LibrivoxActivityYear,
-		week: number,
-		count: number,
-		index: number
-	): void {
+	function handleCellFocus(event: FocusEvent, year: number, week: number, index: number): void {
 		keyboardIndex = index;
-		activeWeek = selectWeek(row, week, count);
+		selectedWeek = { year, week };
 		setTooltipNearCell(event.currentTarget as HTMLElement);
-	}
-
-	function focusCell(index: number): void {
-		const cell = activityGrid?.querySelector<HTMLButtonElement>(`[data-cell-index="${index}"]`);
-		if (!cell || cell.disabled) return;
-		keyboardIndex = index;
-		cell.focus();
 	}
 
 	function handleCellKeydown(event: KeyboardEvent, index: number): void {
 		if (event.key === 'Escape') {
 			pinned = false;
-			activeWeek = undefined;
+			selectedWeek = undefined;
 			return;
 		}
 
@@ -243,6 +242,8 @@
 		if (candidate === undefined) return;
 		event.preventDefault();
 
+		const activityGrid = (event.currentTarget as HTMLElement).closest('[role="group"]');
+		if (!activityGrid) return;
 		const maxIndex = snapshot.years.length * 53 - 1;
 		const direction = event.key === 'End' || candidate < index ? -1 : 1;
 		for (
@@ -250,9 +251,9 @@
 			next >= 0 && next <= maxIndex;
 			next += direction
 		) {
-			const cell = activityGrid?.querySelector<HTMLButtonElement>(`[data-cell-index="${next}"]`);
+			const cell = activityGrid.querySelector<HTMLButtonElement>(`[data-cell-index="${next}"]`);
 			if (cell && !cell.disabled) {
-				focusCell(next);
+				cell.focus();
 				break;
 			}
 		}
@@ -274,15 +275,14 @@
 		</div>
 
 		<div
-			bind:this={activityGrid}
 			class="space-y-1.5"
 			role="group"
 			aria-label={`Weekly LibriVox publication activity from ${firstYear} through ${lastYear}`}
 			onpointerleave={() => {
-				if (!pinned) activeWeek = undefined;
+				if (!pinned) selectedWeek = undefined;
 			}}
 		>
-			{#each snapshot.years as row, rowIndex (row.year)}
+			{#each rows as row (row.year)}
 				<div class="grid grid-cols-[2.5rem_minmax(0,1fr)] items-center gap-2 sm:gap-3">
 					<span class="font-mono text-[0.58rem] leading-none text-muted tabular-nums">
 						{row.year}
@@ -291,27 +291,26 @@
 						class="grid min-w-0 gap-[1px] sm:gap-1"
 						style:grid-template-columns="repeat(53, minmax(0, 1fr))"
 					>
-						{#each row.weeks as count, week (week)}
-							{@const future = weekStart(row.year, week) > generatedAt}
-							{@const index = rowIndex * 53 + week}
+						{#each row.cells as { count, label, index, future }, week (index)}
 							<button
 								type="button"
-								class="block aspect-square w-full appearance-none rounded-[2px] border-0 p-0 focus-visible:outline-1 focus-visible:outline-offset-1 focus-visible:outline-accent disabled:pointer-events-none"
-								class:opacity-0={future}
-								class:ring-1={activeWeek?.year === row.year && activeWeek.week === week}
-								class:ring-text={activeWeek?.year === row.year && activeWeek.week === week}
+								class={[
+									'block aspect-square w-full appearance-none rounded-[2px] border-0 p-0 focus-visible:outline-1 focus-visible:outline-offset-1 focus-visible:outline-accent disabled:pointer-events-none',
+									future && 'opacity-0',
+									activeWeek?.year === row.year && activeWeek.week === week && 'ring-1 ring-text'
+								]}
 								style:background-color={activityColor(count)}
 								data-cell-index={index}
 								disabled={future}
 								tabindex={keyboardIndex === index ? 0 : -1}
-								aria-label={cellLabel(row.year, week, count)}
-								title={future ? undefined : cellLabel(row.year, week, count)}
-								onpointerenter={(event) => handlePointerEnter(event, row, week, count)}
+								aria-label={label}
+								title={future ? undefined : label}
+								onpointerenter={(event) => handlePointerEnter(event, row.year, week)}
 								onpointermove={handlePointerMove}
-								onclick={(event) => handleCellClick(event, row, week, count)}
-								onfocus={(event) => handleCellFocus(event, row, week, count, index)}
+								onclick={(event) => handleCellClick(event, row.year, week)}
+								onfocus={(event) => handleCellFocus(event, row.year, week, index)}
 								onblur={() => {
-									if (!pinned) activeWeek = undefined;
+									if (!pinned) selectedWeek = undefined;
 								}}
 								onkeydown={(event) => handleCellKeydown(event, index)}
 							></button>

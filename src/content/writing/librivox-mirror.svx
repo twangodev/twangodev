@@ -43,9 +43,9 @@ So that's what [LibriVox Mirror](https://huggingface.co/datasets/twangodev/libri
 
 I guess the main point is convenience: the mirror gives you LibriVox already organized and fast to stream from Hugging Face, without another crawl through the Internet Archive.
 
-At the time of this build: <LibrivoxStats />.<Fn>Book, segment, and duration totals come from the mirror's versioned [`state/sync.json`](https://huggingface.co/datasets/twangodev/librivox-mirror/resolve/main/state/sync.json). Storage comes from Hugging Face repository usage. Both are fetched at build time.</Fn>
+The mirror contains <LibrivoxStats />.<Fn>Book, segment, and duration totals come from the mirror's versioned [`state/sync.json`](https://huggingface.co/datasets/twangodev/librivox-mirror/resolve/main/state/sync.json). Storage comes from Hugging Face repository usage.</Fn>
 
-Here is the collection by Internet Archive publication date, in a GitHub-esque contribution graph.<Fn>The grid reads each book's exact `section_count` and `archive_metadata.publicdate`, then groups those segments into seven-day blocks and three-hour UTC windows. It measures when the containing book became public, not when somebody narrated it. The data is refreshed at build time, with a last-known snapshot as fallback.</Fn>
+Here is the collection by Internet Archive publication date, in a GitHub-esque contribution graph.<Fn>The grid reads each book's exact `section_count` and `archive_metadata.publicdate`, then groups those segments into seven-day blocks and three-hour UTC windows. It measures when the containing book became public, not when somebody narrated it. The site checks for new data every three hours when someone visits and keeps the last successful snapshot if the mirror is unavailable.</Fn>
 
 <LibrivoxDataView />
 

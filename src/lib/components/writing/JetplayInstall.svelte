@@ -1,15 +1,12 @@
 <script module lang="ts">
+	import { site } from '$lib/config';
 	import type { MarketplaceDownloadPoint } from '$lib/jetbrains/marketplace-downloads';
 	import type { AgentText } from '$lib/writing/agent-text';
 
 	const PLUGIN_URL = 'https://plugins.jetbrains.com/plugin/31014-jetplay';
 
-	// Inlined at build time from the JetBrains Marketplace API (see vite.config.ts).
-	declare const __JETPLAY_DOWNLOADS__: number;
-	declare const __JETPLAY_DOWNLOAD_SERIES__: MarketplaceDownloadPoint[];
-
 	export const agentText: AgentText = () =>
-		`[Get Jetplay on the JetBrains Marketplace](${PLUGIN_URL}) — ${__JETPLAY_DOWNLOADS__.toLocaleString('en-US')} downloads.`;
+		`[Get Jetplay on the JetBrains Marketplace](${PLUGIN_URL}) · [Download statistics](${site.url}/api/jetplay)`;
 </script>
 
 <script lang="ts">
@@ -20,6 +17,7 @@
 	import { scaleUtc } from 'd3-scale';
 	import { curveMonotoneX } from 'd3-shape';
 	import ChartA11yTable from './ChartA11yTable.svelte';
+	import { jetplayDownloads } from './live-stats';
 	import jetbrainsLogo from '$lib/assets/jetbrains.svg?raw';
 
 	type ChartPoint = MarketplaceDownloadPoint & { timestamp: Date };
@@ -28,19 +26,24 @@
 		downloads: { label: 'Daily downloads', color: 'var(--color-accent)' }
 	} satisfies Chart.ChartConfig;
 
-	const preview = __JETPLAY_DOWNLOAD_SERIES__.length === 0 && import.meta.env.DEV;
-	const series = preview
-		? createJetplayPreviewSeries(__JETPLAY_DOWNLOADS__)
-		: __JETPLAY_DOWNLOAD_SERIES__;
-	const chartData: ChartPoint[] = series.map((point) => ({
-		...point,
-		timestamp: new Date(`${point.date}T00:00:00Z`)
-	}));
-	const recentDownloads = chartData.slice(-30).reduce((sum, point) => sum + point.downloads, 0);
-	const downloads = __JETPLAY_DOWNLOADS__.toLocaleString('en-US');
-	const recentDownloadsLabel = recentDownloads.toLocaleString('en-US');
+	const preview = $derived(import.meta.env.DEV && $jetplayDownloads.series.length === 0);
+	const total = $derived($jetplayDownloads.downloads ?? (preview ? 8477 : null));
+	const series = $derived(
+		preview ? createJetplayPreviewSeries(total ?? 0) : $jetplayDownloads.series
+	);
+	const chartData: ChartPoint[] = $derived(
+		series.map((point) => ({
+			...point,
+			timestamp: new Date(`${point.date}T00:00:00Z`)
+		}))
+	);
+	const recentDownloads = $derived(
+		chartData.slice(-30).reduce((sum, point) => sum + point.downloads, 0)
+	);
+	const downloads = $derived(total?.toLocaleString('en-US') ?? '—');
+	const recentDownloadsLabel = $derived(recentDownloads.toLocaleString('en-US'));
 	const tableHeaders = ['Date', 'Downloads'];
-	const tableRows = series.map((point) => [point.date, point.downloads]);
+	const tableRows = $derived(series.map((point) => [point.date, point.downloads]));
 
 	const axisDateFormatter = new Intl.DateTimeFormat('en-US', {
 		month: 'short',
